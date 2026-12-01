@@ -1764,7 +1764,7 @@ dialog::backdrop {
 .row { display: grid; gap: 5px; min-width: 0; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .frm label { font-size: 12px; color: var(--muted); font-weight: 600; }
-.frm input,
+.frm input:not([type="checkbox"]):not([type="radio"]),
 .frm select,
 .frm textarea {
   width: 100%;
@@ -1777,7 +1777,7 @@ dialog::backdrop {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
   transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
-[data-theme="light"] .frm input,
+[data-theme="light"] .frm input:not([type="checkbox"]):not([type="radio"]),
 [data-theme="light"] .frm select,
 [data-theme="light"] .frm textarea {
   background: #ffffff;
@@ -1787,12 +1787,12 @@ dialog::backdrop {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-.frm input:hover,
+.frm input:not([type="checkbox"]):not([type="radio"]):hover,
 .frm select:hover,
 .frm textarea:hover {
   border-color: var(--border-strong);
 }
-.frm input:focus,
+.frm input:not([type="checkbox"]):not([type="radio"]):focus,
 .frm select:focus,
 .frm textarea:focus {
   border-color: var(--accent);
