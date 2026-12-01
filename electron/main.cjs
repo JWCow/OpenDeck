@@ -22,6 +22,7 @@ const pkg = require('./package.json');
 const { discoverObsPort, isSameObsDiscovery } = require('./obs-discovery.cjs');
 const { MIN_WIDTH, MIN_HEIGHT, loadWindowState, trackWindowState } = require('./window-state.cjs');
 const { createPhoneHost } = require('./phone-host.cjs');
+const { createDeckBridge } = require('./deck-bridge.cjs');
 
 const RELEASES_URL = 'https://github.com/JWCow/OpenDeck/releases';
 const APP_ORIGIN = 'app://opendeck';
@@ -56,6 +57,9 @@ let desktopPrefs = {
 };
 
 const phoneHost = createPhoneHost({ rootDir: APP_ROOT, preferredPort: 8765 });
+let deckBridge = null;
+let bridgeReqSeq = 0;
+const pendingBridgeMerges = new Map();
 
 // Windows Chromium GPU processes can crash (0xC0000005) in Skia Graphite before
 // falling back; disabling SkiaGraphite keeps hardware gpu_compositing enabled.
@@ -716,6 +720,26 @@ function registerIpcHandlers() {
   ipcMain.handle('opendeck:get-phone-host-status', () => {
     return phoneHost.getStatus();
   });
+
+  ipcMain.on('opendeck:sync-deck-state', (_event, layout) => {
+    try {
+      deckBridge?.writeDeckState(layout);
+    } catch {}
+  });
+
+  ipcMain.handle('opendeck:consume-pending-imports', () => {
+    return deckBridge ? deckBridge.consumePendingImports() : [];
+  });
+
+  ipcMain.on('opendeck:merge-pages-result', (_event, result) => {
+    const reqId = result?.reqId;
+    const entry = reqId ? pendingBridgeMerges.get(reqId) : null;
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    pendingBridgeMerges.delete(reqId);
+    if (result.ok) entry.resolve({ pages: result.pages || [] });
+    else entry.reject(new Error(result.error || 'Merge failed'));
+  });
 }
 
 function closeSplashWindow() {
@@ -934,6 +958,30 @@ if (gotSingleInstanceLock) {
     applyLaunchAtLogin(desktopPrefs.launchAtLogin);
     registerAppProtocol();
     setupDownloads();
+    deckBridge = createDeckBridge({
+      userDataDir: app.getPath('userData'),
+      version: pkg.version,
+      onMergeRequest: ({ layout, replaceMatching, sourceName }) => {
+        if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.webContents || mainWindow.webContents.isDestroyed()) {
+          return Promise.reject(new Error('OpenDeck window is not ready'));
+        }
+        const reqId = `merge-${++bridgeReqSeq}`;
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            pendingBridgeMerges.delete(reqId);
+            reject(new Error('Timed out waiting for OpenDeck renderer'));
+          }, 5000);
+          pendingBridgeMerges.set(reqId, { resolve, reject, timer });
+          mainWindow.webContents.send('opendeck:merge-pages', {
+            reqId,
+            layout,
+            replaceMatching,
+            sourceName,
+          });
+        });
+      },
+    });
+    deckBridge.start().catch(() => {});
     registerIpcHandlers();
     createWindow();
     setupTray();
@@ -957,6 +1005,7 @@ if (gotSingleInstanceLock) {
       obsPollTimer = null;
     }
     phoneHost.stop().catch(() => {});
+    deckBridge?.stop().catch(() => {});
     if (stateTracker) stateTracker.saveNow();
     if (tray && !tray.isDestroyed()) {
       tray.destroy();

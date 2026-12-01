@@ -3,8 +3,24 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validateLayoutFile } from './validate-layout.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const valIdx = process.argv.indexOf('--validate-layout');
+if (valIdx >= 0) {
+  const targets = process.argv.slice(valIdx + 1).filter((a) => !a.startsWith('--'));
+  if (!targets.length) {
+    console.error('Usage: node scripts/check.mjs --validate-layout <layout.json> [...]');
+    process.exit(2);
+  }
+  for (const t of targets) {
+    const migrated = validateLayoutFile(t, { rootDir: ROOT });
+    const count = migrated.pages.reduce((s, p) => s + p.pads.filter((pad) => pad.type !== 'none').length, 0);
+    console.log(`LAYOUT OK: ${path.basename(t)} (${migrated.pages.length} page(s), ${count} pad(s))`);
+  }
+  process.exit(0);
+}
 
 function listFiles(dir, ext) {
   return fs

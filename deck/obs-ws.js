@@ -1547,6 +1547,117 @@
     return normalized;
   };
 
+  Deck.upsertPages = async (raw, opts = {}) => {
+    const sourceName = opts?.sourceName || 'layout';
+    if (!opts?.replaceMatching) {
+      return Deck.mergePages(raw, sourceName);
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('Invalid layout JSON');
+    }
+    let sourcePages = null;
+    if (Array.isArray(raw.pages) && raw.pages.length > 0) {
+      sourcePages = raw.pages;
+    } else if (Array.isArray(raw.decks) && raw.decks.length > 0) {
+      sourcePages = raw.decks;
+    } else if (Array.isArray(raw.pads)) {
+      const baseName = (typeof raw.name === 'string' && raw.name.trim())
+        ? raw.name.trim()
+        : (String(sourceName || 'Imported').replace(/\.json$/i, '').trim() || 'Imported');
+      sourcePages = [{
+        id: raw.id || 'page-1',
+        name: baseName,
+        cols: raw.cols || DEFAULT_COLS,
+        rows: raw.rows || DEFAULT_ROWS,
+        sceneName: raw.sceneName,
+        isFallback: raw.isFallback,
+        pads: raw.pads,
+      }];
+    } else {
+      throw new Error('Invalid layout JSON (missing pages[] or pads[])');
+    }
+
+    const validIncoming = sourcePages.filter((d) => d && typeof d === 'object');
+    if (!validIncoming.length) {
+      throw new Error('Invalid layout JSON (empty pages[])');
+    }
+
+    let snapFailed = false;
+    if (typeof Deck.createSnapshot === 'function') {
+      try {
+        const s = await Deck.createSnapshot('Before Merge Pages');
+        if (s === null && Deck.snapshotsAvailable) snapFailed = true;
+      } catch {
+        snapFailed = true;
+      }
+    }
+
+    const existingPages = Array.isArray(Deck.cfg.pages) ? Deck.cfg.pages : [];
+    const matchIndex = (rawPage) => {
+      const rawId = typeof rawPage.id === 'string' ? rawPage.id : '';
+      const rawName = typeof rawPage.name === 'string' ? rawPage.name.trim().toLowerCase() : '';
+      return existingPages.findIndex((p) => (
+        (rawId && p.id === rawId) ||
+        (rawName && String(p.name || '').trim().toLowerCase() === rawName)
+      ));
+    };
+
+    const replacedIdx = new Set();
+    const matchByIncoming = validIncoming.map((rp) => {
+      const idx = matchIndex(rp);
+      if (idx >= 0 && !replacedIdx.has(idx)) {
+        replacedIdx.add(idx);
+        return idx;
+      }
+      return -1;
+    });
+
+    const keptPages = existingPages.filter((_, idx) => !replacedIdx.has(idx));
+    const usedIds = new Set(keptPages.map((p) => p.id));
+    const usedScenes = new Set(keptPages.map((p) => p.sceneName).filter(Boolean));
+    const usedFallback = { claimed: keptPages.some((p) => p.isFallback) };
+    const idMap = new Map();
+    const normalized = validIncoming.map((rawPage, idx) => {
+      const targetIdx = matchByIncoming[idx];
+      const existingId = targetIdx >= 0 ? existingPages[targetIdx].id : rawPage.id;
+      const candidate = { ...rawPage, id: existingId || rawPage.id || `page-${idx + 1}` };
+      const page = normalizePage(candidate, idx, usedIds, false, usedScenes, usedFallback);
+      const oldId = rawPage.id || `page-${idx + 1}`;
+      if (oldId && page.id !== oldId && !idMap.has(oldId)) {
+        idMap.set(oldId, page.id);
+      }
+      return page;
+    });
+
+    if (idMap.size > 0) {
+      for (const page of normalized) {
+        for (const pad of page.pads) remapMergedPageRefs(pad, idMap);
+      }
+    }
+
+    if (typeof Deck.clearSelection === 'function') Deck.clearSelection();
+    const nextPages = [...existingPages];
+    normalized.forEach((page, i) => {
+      const targetIdx = matchByIncoming[i];
+      if (targetIdx >= 0) nextPages[targetIdx] = page;
+      else nextPages.push(page);
+    });
+    Deck.cfg.pages = nextPages;
+    Deck.cfg.activePageId = normalized[0].id;
+    Deck.saveCfg();
+    Deck.renderGrid();
+    Deck.renderPageBar?.();
+    if (Deck.obs.status === 'ok') {
+      await Deck.syncObsState();
+    }
+    if (snapFailed) {
+      Deck.setMsg('No snapshot was saved');
+    } else {
+      Deck.setMsg(`Synced ${normalized.length} page(s) from ${sourceName}`);
+    }
+    return normalized;
+  };
+
   const STARTER_LAYOUTS = [
     {
       id: 'solo-streamer',

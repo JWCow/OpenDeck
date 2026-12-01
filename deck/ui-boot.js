@@ -617,16 +617,60 @@
     }
 
     const origSaveCfg = Deck.saveCfg;
+    const pushDeckState = () => {
+      if (typeof api.syncDeckState !== 'function' || typeof Deck.exportConfig !== 'function') return;
+      try {
+        api.syncDeckState(Deck.exportConfig());
+      } catch {}
+    };
+
+    api.onMergePages?.(async (req) => {
+      const reqId = req?.reqId;
+      try {
+        const pages = await Deck.upsertPages?.(req?.layout, {
+          replaceMatching: Boolean(req?.replaceMatching),
+          sourceName: req?.sourceName || 'bridge',
+        });
+        api.sendMergePagesResult?.({
+          reqId,
+          ok: true,
+          pages: (pages || []).map((p) => ({ id: p.id, name: p.name })),
+        });
+      } catch (err) {
+        api.sendMergePagesResult?.({
+          reqId,
+          ok: false,
+          error: err?.message || 'Merge failed',
+        });
+      }
+    });
+
     if (typeof origSaveCfg === 'function') {
       Deck.saveCfg = (...args) => {
         const res = origSaveCfg(...args);
         pushDesktopStatus();
+        pushDeckState();
         schedulePhoneLayoutSync();
         return res;
       };
     }
 
     pushDesktopStatus();
+    pushDeckState();
+
+    api.consumePendingImports?.()
+      .then(async (items) => {
+        if (!Array.isArray(items) || !items.length) return;
+        for (const item of items) {
+          if (!item?.layout) continue;
+          await Deck.upsertPages?.(item.layout, {
+            replaceMatching: Boolean(item.replaceMatching),
+            sourceName: item.sourceName || 'pending-import',
+          });
+        }
+        pushDeckState();
+      })
+      .catch(() => {});
   }
 
   // Contextual guidance banner (Disconnected OBS / Empty starter Page)

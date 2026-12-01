@@ -7,11 +7,14 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { createLanHelper } from './scripts/lan-helper.mjs';
+import { validateLayoutFile } from './scripts/validate-layout.mjs';
+import { runDeckCli } from './scripts/deck-cli.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { discoverObsPort, isSameObsDiscovery, parseValidPort } = require('./electron/obs-discovery.cjs');
 const { createPhoneHost, generateQrSvg, scrubLayoutForPhone } = require('./electron/phone-host.cjs');
+const { createDeckBridge, scrubDeckState } = require('./electron/deck-bridge.cjs');
 
 async function rawGetStatus(port, rawRequestPath) {
   return new Promise((resolve, reject) => {
@@ -239,11 +242,101 @@ async function testLanHelper() {
   }
 }
 
+async function testDeckBridgeAndCli() {
+  const tmpUser = fs.mkdtempSync(path.join(os.tmpdir(), 'opendeck-bridge-'));
+  let bridge = null;
+  try {
+    const scrubbed = scrubDeckState({
+      version: 2,
+      ws: { host: '127.0.0.1', port: 4455, password: 'BRIDGE_SECRET_PASSWORD' },
+      pages: [{ id: 'p1', name: 'Main', cols: 4, rows: 3, pads: [] }],
+    });
+    assert.equal(scrubbed.ws.password, undefined, 'scrubDeckState strips ws.password');
+
+    let receivedMerge = null;
+    bridge = createDeckBridge({
+      userDataDir: tmpUser,
+      preferredPort: 0,
+      version: '2.4.0',
+      onMergeRequest: async (req) => {
+        receivedMerge = req;
+        return { pages: [{ id: 'ssgames', name: 'SSGames' }] };
+      },
+    });
+    const info = await bridge.start();
+    assert.ok(info.port > 0, 'deck bridge listens on loopback port');
+    assert.equal(fs.existsSync(info.infoPath), true, 'writes control-bridge.json');
+
+    bridge.writeDeckState({
+      version: 2,
+      ws: { host: '127.0.0.1', port: 4455, password: 'LEAKED' },
+      activePageId: 'p1',
+      pages: [{ id: 'p1', name: 'Main', cols: 4, rows: 3, pads: [{ type: 'scene', sceneName: 'S1', label: 'S1' }] }],
+    });
+
+    const pagesRes = await fetch(`http://127.0.0.1:${info.port}/pages`);
+    assert.equal(pagesRes.status, 200);
+    const pagesJson = await pagesRes.json();
+    assert.equal(pagesJson.state.ws.password, undefined, '/pages omits ws.password');
+    assert.equal(pagesJson.state.pages[0].name, 'Main');
+
+    const layoutFile = path.join(tmpUser, 'test-page.json');
+    fs.writeFileSync(
+      layoutFile,
+      JSON.stringify({
+        version: 2,
+        pages: [
+          {
+            id: 'ssgames',
+            name: 'SSGames',
+            cols: 4,
+            rows: 3,
+            pads: [{ type: 'source', label: 'Claw', sceneName: '🔒SSGames', sourceName: 'SSG [Party] Claw Machine', mode: 'solo' }],
+          },
+        ],
+      }),
+      'utf8'
+    );
+    const validated = validateLayoutFile(layoutFile, { rootDir: __dirname });
+    assert.equal(validated.pages[0].name, 'SSGames');
+
+    const badFile = path.join(tmpUser, 'bad-page.json');
+    fs.writeFileSync(
+      badFile,
+      JSON.stringify({ version: 2, ws: { password: 'NOPE' }, pages: [{ id: 'x', name: 'Bad', cols: 4, rows: 3, pads: [] }] }),
+      'utf8'
+    );
+    assert.throws(() => validateLayoutFile(badFile, { rootDir: __dirname }), /ADR-0002/);
+
+    const mergeCode = await runDeckCli(['merge', layoutFile, '--replace'], { userDataDir: tmpUser });
+    assert.equal(mergeCode, 0, 'deck-cli merge posts to live bridge');
+    assert.equal(receivedMerge.replaceMatching, true);
+    assert.equal(receivedMerge.layout.pages[0].name, 'SSGames');
+
+    await bridge.stop();
+    bridge = null;
+    assert.equal(fs.existsSync(info.infoPath), false, 'control-bridge.json removed on stop');
+
+    const queuedCode = await runDeckCli(['merge', layoutFile], { userDataDir: tmpUser });
+    assert.equal(queuedCode, 0, 'deck-cli merge queues when offline');
+    const readerBridge = createDeckBridge({ userDataDir: tmpUser });
+    const pending = readerBridge.consumePendingImports();
+    assert.equal(pending.length, 1, 'queued import consumed once');
+    assert.equal(pending[0].layout.pages[0].name, 'SSGames');
+    assert.equal(readerBridge.consumePendingImports().length, 0, 'queue cleared after consume');
+    console.log('  ✓ electron/deck-bridge.cjs, scripts/validate-layout.mjs & scripts/deck-cli.mjs');
+  } finally {
+    if (bridge) await bridge.stop();
+    fs.rmSync(tmpUser, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   console.log('Running OpenDeck platform unit & HTTP checks...');
   await testObsDiscovery();
   await testPhoneHost();
   await testLanHelper();
+  await testDeckBridgeAndCli();
   console.log('PASS: all platform checks succeeded.');
 }
 

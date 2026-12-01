@@ -39,4 +39,8 @@ contextBridge.exposeInMainWorld('opendeckDesktop', {
   updatePhoneHostLayout: (layoutJson, obsPort) =>
     ipcRenderer.invoke('opendeck:update-phone-host-layout', { layoutJson, obsPort }),
   getPhoneHostStatus: () => ipcRenderer.invoke('opendeck:get-phone-host-status'),
+  syncDeckState: (layout) => ipcRenderer.send('opendeck:sync-deck-state', layout),
+  consumePendingImports: () => ipcRenderer.invoke('opendeck:consume-pending-imports'),
+  onMergePages: (callback) => subscribe('opendeck:merge-pages', callback),
+  sendMergePagesResult: (result) => ipcRenderer.send('opendeck:merge-pages-result', result),
 });
