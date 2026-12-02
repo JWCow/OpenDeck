@@ -21,6 +21,7 @@
 <script defer src="deck/ui-select.js"></script>
 <script defer src="deck/ui-dialogs.js"></script>
 <script defer src="deck/snapshots.js"></script>
+<script defer src="deck/ui-tutorial.js"></script>
 <script defer src="deck/ui-boot.js"></script>
 </head>
 <body>
@@ -45,6 +46,7 @@
   <div class="spacer"></div>
   <button id="btn-edit" class="btn sm" title="Toggle Edit Mode to configure, drag-swap, or move pads across Pages">Edit</button>
   <button id="btn-palette" class="btn sm edit-only" title="Toggle Command Palette in Edit Mode">Commands</button>
+  <button id="btn-tutorial-top" class="btn sm icon-btn" type="button" aria-label="Help and Tutorial" title="Interactive Tutorial — step-by-step walkthrough">?</button>
   <button id="btn-phone-top" class="btn sm icon-btn" type="button" aria-label="Phone Deck" title="Phone Deck — connect your phone or tablet via QR code">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
   </button>
@@ -104,6 +106,10 @@
         <button id="btn-import" class="menu-item" type="button" title="Import Deck configuration JSON">Import Deck…</button>
         <button id="btn-merge-pages" class="menu-item" type="button" title="Append Pages from a layout JSON onto your current Deck">Import Pages…</button>
         <button id="btn-import-link" class="menu-item" type="button" title="Import Deck configuration from link or URL">Import from Link…</button>
+      </div>
+      <div class="menu-group">
+        <div class="menu-heading">Help</div>
+        <button id="btn-tutorial" class="menu-item" type="button" title="Start the interactive step-by-step OpenDeck tutorial">Help / Tutorial…</button>
       </div>
       <div class="menu-group menu-group-desktop">
         <div class="menu-heading">Desktop App</div>
@@ -185,7 +191,16 @@
   <div class="guidance-actions">
     <button type="button" id="btn-guidance-primary" class="btn sm on">Connection Settings</button>
     <button type="button" id="btn-guidance-secondary" class="btn sm">Retry</button>
+    <button type="button" id="btn-guidance-tutorial" class="btn sm">Tutorial</button>
     <button type="button" id="btn-guidance-dismiss" class="btn sm icon-btn" aria-label="Dismiss tip" title="Dismiss">✕</button>
+  </div>
+</div>
+
+<div id="app-update-banner" class="app-update-banner" role="status" aria-live="polite" hidden>
+  <span id="app-update-text" class="app-update-text"></span>
+  <div class="app-update-actions">
+    <button type="button" id="btn-app-update-download" class="btn sm on">Download Update</button>
+    <button type="button" id="btn-app-update-dismiss" class="btn sm" aria-label="Dismiss update notice" title="Dismiss">Later</button>
   </div>
 </div>
 

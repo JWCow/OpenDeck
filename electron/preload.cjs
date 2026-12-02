@@ -44,5 +44,7 @@ contextBridge.exposeInMainWorld('opendeckDesktop', {
   onMergePages: (callback) => subscribe('opendeck:merge-pages', callback),
   sendMergePagesResult: (result) => ipcRenderer.send('opendeck:merge-pages-result', result),
   checkForUpdates: () => ipcRenderer.invoke('opendeck:check-for-updates'),
+  getUpdateStatus: () => ipcRenderer.invoke('opendeck:get-update-status'),
+  onUpdateAvailable: (callback) => subscribe('opendeck:update-available', callback),
   openReleaseUrl: (url) => ipcRenderer.invoke('opendeck:open-release-url', url),
 });

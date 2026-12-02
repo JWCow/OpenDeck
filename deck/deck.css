@@ -888,6 +888,38 @@ body.edit-mode .select-bar { display: flex; }
   display: none !important;
 }
 
+/* Desktop App Background Update Banner */
+.app-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, var(--accent-soft) 0%, transparent 100%), var(--panel-elevated);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 12px;
+  min-width: 0;
+  box-shadow: var(--bar-shadow);
+}
+.app-update-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.32;
+}
+.app-update-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+[data-clean="1"] #app-update-banner {
+  display: none !important;
+}
+
 /* Main Workspace & Recessed Keycap Deck Well */
 .deck-body {
   flex: 1;
@@ -2439,7 +2471,7 @@ dialog::backdrop {
   body { gap: 4px; padding: 4px; }
   .bar { gap: 4px; padding: 3px 5px; }
   .page-bar, .deck-bar { padding: 3px 5px; }
-  .guidance-banner { gap: 5px; padding: 4px 7px; font-size: 11px; }
+  .guidance-banner, .app-update-banner { gap: 5px; padding: 4px 7px; font-size: 11px; }
   .grid { gap: 4px; padding: 4px; border-radius: 8px; }
   .pad { padding: 3px; border-radius: 7px; }
   .pad .tag { display: none; }
@@ -2973,4 +3005,88 @@ dialog::backdrop {
   }
   #btn-deck-add { padding: 3px 6px; }
   #btn-deck-cfg { padding: 3px 6px; }
+}
+
+/* Interactive Spotlight Tutorial */
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  background: transparent;
+}
+.tutorial-overlay[hidden] { display: none; }
+.tutorial-spotlight {
+  position: fixed;
+  border-radius: 8px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62), 0 0 0 4px rgba(59, 130, 246, 0.28);
+  pointer-events: none;
+  transition: left 140ms ease, top 140ms ease, width 140ms ease, height 140ms ease;
+}
+.tutorial-spotlight[hidden] { display: none; }
+.tutorial-card {
+  position: fixed;
+  width: min(344px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  background: var(--panel-elevated);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  outline: none;
+}
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tutorial-step-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-text);
+  letter-spacing: 0.04em;
+}
+.tutorial-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+}
+.tutorial-body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text);
+}
+.tutorial-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.tutorial-btn {
+  min-height: 36px;
+  min-width: 56px;
+  padding: 6px 12px;
+}
+@media (pointer: coarse) {
+  .tutorial-btn,
+  .tutorial-close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+[data-clean="1"] #tutorial-overlay,
+[data-clean="1"] #btn-tutorial-top {
+  display: none !important;
 }

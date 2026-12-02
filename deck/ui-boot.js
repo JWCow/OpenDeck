@@ -92,7 +92,9 @@
       topBtn.classList.toggle('on', on);
       topBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
+    if (on) Deck.closeTutorial?.({ markSeen: false });
     Deck.updateGuidanceBanner?.();
+    Deck.updateAppUpdateBanner?.();
   }
 
   function initCleanView() {
@@ -225,6 +227,7 @@
       pill.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     }
     Deck.updateGuidanceBanner?.();
+    Deck.updateAppUpdateBanner?.();
   }
   $('btn-conn-toggle').addEventListener('click', () => setConnBarOpen(!$('conn-bar')?.classList.contains('open')));
   $('conn-pill')?.addEventListener('click', () => {
@@ -252,6 +255,8 @@
   $('btn-manage-pages')?.addEventListener('click', () => Deck.openPagesManager?.());
   $('btn-manage-pages-menu')?.addEventListener('click', () => Deck.openPagesManager?.());
   $('btn-quick-search')?.addEventListener('click', () => Deck.openQuickSearch?.());
+  $('btn-tutorial')?.addEventListener('click', () => Deck.startTutorial?.(0));
+  $('btn-tutorial-top')?.addEventListener('click', () => Deck.startTutorial?.(0));
 
   $('btn-export').addEventListener('click', () => {
     const out = Deck.exportConfig();
@@ -580,6 +585,74 @@
       }
     });
 
+    // Non-blocking background update banner (per-version localStorage dismissal + Clean View suppression)
+    const DISMISSED_UPDATE_KEY = 'opendeck_dismissed_update_version';
+    const normalizeUpdateVer = (v) => String(v || '').trim().replace(/^[vV]/, '');
+    const getDismissedUpdateVer = () => {
+      try {
+        return normalizeUpdateVer(localStorage.getItem(DISMISSED_UPDATE_KEY));
+      } catch {
+        return '';
+      }
+    };
+    const setDismissedUpdateVer = (v) => {
+      const clean = normalizeUpdateVer(v);
+      if (!clean) return;
+      try {
+        localStorage.setItem(DISMISSED_UPDATE_KEY, clean);
+      } catch {}
+    };
+
+    const updateBanner = $('app-update-banner');
+    const updateText = $('app-update-text');
+    const updateDownloadBtn = $('btn-app-update-download');
+    const updateDismissBtn = $('btn-app-update-dismiss');
+    let pendingAppUpdate = null;
+
+    const renderAppUpdateBanner = () => {
+      if (!updateBanner || !updateText) return;
+      if (document.documentElement.dataset.clean === '1') {
+        updateBanner.hidden = true;
+        return;
+      }
+      if (!pendingAppUpdate || !pendingAppUpdate.ok || !pendingAppUpdate.updateAvailable) {
+        updateBanner.hidden = true;
+        return;
+      }
+      const latest = normalizeUpdateVer(pendingAppUpdate.latestVersion);
+      if (!latest || getDismissedUpdateVer() === latest) {
+        updateBanner.hidden = true;
+        return;
+      }
+      const current = normalizeUpdateVer(pendingAppUpdate.currentVersion || api.version);
+      updateText.innerHTML = current
+        ? `OpenDeck <strong>v${Deck.esc(latest)}</strong> is available (you have v${Deck.esc(current)}).`
+        : `OpenDeck <strong>v${Deck.esc(latest)}</strong> is available.`;
+      updateBanner.hidden = false;
+    };
+    Deck.updateAppUpdateBanner = renderAppUpdateBanner;
+
+    const applyBackgroundUpdate = (res) => {
+      if (!res || !res.ok || !res.updateAvailable) return;
+      pendingAppUpdate = res;
+      renderAppUpdateBanner();
+    };
+
+    updateDownloadBtn?.addEventListener('click', async () => {
+      if (!pendingAppUpdate) return;
+      await api.openReleaseUrl?.(pendingAppUpdate.releaseUrl);
+    });
+
+    updateDismissBtn?.addEventListener('click', () => {
+      if (pendingAppUpdate?.latestVersion) {
+        setDismissedUpdateVer(pendingAppUpdate.latestVersion);
+      }
+      if (updateBanner) updateBanner.hidden = true;
+    });
+
+    api.onUpdateAvailable?.(applyBackgroundUpdate);
+    api.getUpdateStatus?.().then(applyBackgroundUpdate).catch(() => {});
+
     api.onObsPortChanged?.((info) => {
       if (Deck.obs.status !== 'ok') {
         applyDiscoveredObsPort(info, { force: false });
@@ -718,6 +791,10 @@
     const textEl = $('guidance-text');
     const primaryBtn = $('btn-guidance-primary');
     const secondaryBtn = $('btn-guidance-secondary');
+    const tutorialBtn = $('btn-guidance-tutorial');
+    if (tutorialBtn) {
+      tutorialBtn.hidden = Boolean(Deck.isTutorialSeen?.());
+    }
     const isConnected = Deck.obs?.status === 'ok';
     const isConnecting = Deck.obs?.status === 'wait';
 
@@ -769,6 +846,9 @@
     } else if (guidanceMode === 'empty') {
       $('btn-edit')?.click();
     }
+  });
+  $('btn-guidance-tutorial')?.addEventListener('click', () => {
+    Deck.startTutorial?.(0);
   });
   $('btn-guidance-dismiss')?.addEventListener('click', () => {
     if (guidanceMode === 'disconnected' || guidanceMode === 'empty') {
