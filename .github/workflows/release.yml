@@ -109,6 +109,17 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npm --prefix electron run build
 
+      - name: Install root test dependencies for desktop sandbox
+        run: npm ci
+
+      - name: Run packaged desktop sandbox smoke test (Windows/macOS)
+        if: matrix.platform != 'linux'
+        run: node test-desktop-sandbox.mjs
+
+      - name: Run packaged desktop sandbox smoke test (Linux)
+        if: matrix.platform == 'linux'
+        run: xvfb-run -a node test-desktop-sandbox.mjs
+
       - name: Upload unsigned Windows installers for signing
         if: matrix.platform == 'windows' && startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
         id: upload-unsigned-win

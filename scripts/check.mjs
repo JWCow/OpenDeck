@@ -181,6 +181,18 @@ if (fs.existsSync(stageAppPath)) {
   }
 }
 
+if (fs.existsSync(electronPkgPath)) {
+  const electronPkg = JSON.parse(fs.readFileSync(electronPkgPath, 'utf8'));
+  const buildFiles = new Set(
+    (electronPkg.build?.files || []).filter((entry) => typeof entry === 'string'),
+  );
+  for (const file of fs.readdirSync(path.join(ROOT, 'electron')).sort()) {
+    if (file.endsWith('.cjs') && !buildFiles.has(file)) {
+      fail(`electron/package.json build.files is missing '${file}'`);
+    }
+  }
+}
+
 // 6. ADR-0001 read-only Auto-Import check (buildAutoImportPages must not issue Create* requests)
 function extractArrowFnBody(src, anchor) {
   const idx = src.indexOf(anchor);
