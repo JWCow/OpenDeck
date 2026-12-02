@@ -171,7 +171,7 @@
     if (e.target.closest('.menu-item')) setMoreMenu(false);
   });
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('.menu-wrap')) setMoreMenu(false);
+    if (!e.target.closest('.menu-wrap') && !e.target.closest('#tutorial-overlay')) setMoreMenu(false);
   });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {

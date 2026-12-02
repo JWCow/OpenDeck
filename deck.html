@@ -59,14 +59,14 @@
       <span class="btn-lbl">Settings</span>
     </button>
     <div id="more-menu" class="menu" role="menu" hidden>
-      <div class="menu-group">
+      <div id="menu-group-obs" class="menu-group">
         <div class="menu-heading">OBS Studio</div>
         <button id="btn-conn-toggle" class="menu-item" type="button" title="Open WebSocket connection settings">Connection settings…</button>
         <button id="btn-sync" class="menu-item" type="button" title="Refresh OBS scenes, sources, filters, hotkeys, and outputs">Sync with OBS</button>
         <button id="btn-auto-import" class="menu-item" type="button" title="Auto-Import Pages from connected OBS Studio (read-only)">Auto-Import Pages…</button>
         <button id="btn-phone-host" class="menu-item" type="button" title="Connect your phone or tablet via QR code">Phone Deck (QR)…</button>
       </div>
-      <div class="menu-group">
+      <div id="menu-group-display" class="menu-group">
         <div class="menu-heading">Display &amp; Toolbar</div>
         <div class="menu-row">
           <span class="menu-label">Text size</span>
@@ -93,13 +93,13 @@
         </div>
         <button id="btn-clean-view" class="menu-item" type="button" title="Toggle Clean View (hide toolbar &amp; status bar; ?clean=1)">Clean View</button>
       </div>
-      <div class="menu-group">
+      <div id="menu-group-safety" class="menu-group">
         <div class="menu-heading">Safety &amp; Backups</div>
         <button id="btn-panic-menu-run" class="menu-item menu-item-danger" type="button" title="Abort running Timed Macros &amp; Auto-Off timers and run PANIC reset">Run PANIC Reset</button>
         <button id="btn-panic-cfg" class="menu-item" type="button" title="Configure PANIC reset steps">Configure PANIC steps…</button>
         <button id="btn-snapshots" class="menu-item" type="button" title="View and restore layout snapshots">Layout Snapshots…</button>
       </div>
-      <div class="menu-group">
+      <div id="menu-group-layouts" class="menu-group">
         <div class="menu-heading">Deck Layouts</div>
         <button id="btn-manage-pages-menu" class="menu-item" type="button" title="Search, bulk delete, or export selected Pages">Manage Pages…</button>
         <button id="btn-export" class="menu-item" type="button" title="Export Deck configuration as JSON (passwords omitted)">Export Deck</button>
@@ -107,11 +107,11 @@
         <button id="btn-merge-pages" class="menu-item" type="button" title="Append Pages from a layout JSON onto your current Deck">Import Pages…</button>
         <button id="btn-import-link" class="menu-item" type="button" title="Import Deck configuration from link or URL">Import from Link…</button>
       </div>
-      <div class="menu-group">
+      <div id="menu-group-help" class="menu-group">
         <div class="menu-heading">Help</div>
         <button id="btn-tutorial" class="menu-item" type="button" title="Start the interactive step-by-step OpenDeck tutorial">Help / Tutorial…</button>
       </div>
-      <div class="menu-group menu-group-desktop">
+      <div id="menu-group-desktop" class="menu-group menu-group-desktop">
         <div class="menu-heading">Desktop App</div>
         <button id="btn-desktop-aot" class="menu-item" type="button" hidden title="Toggle Always on Top">Always on Top: Off</button>
         <button id="btn-desktop-redetect" class="menu-item" type="button" hidden title="Re-detect local OBS WebSocket port (read-only)">Re-detect OBS Port</button>
@@ -220,7 +220,7 @@
   <span id="scene-info">Program: —</span>
   <span id="msg-info" aria-live="polite">Ready</span>
   <span id="save-warning" class="save-warning" hidden title="Save failed: Export layout and use fewer or smaller Pad Graphics"></span>
-  <a id="version-badge" class="ver" href="https://github.com/JWCow/OpenDeck/releases" target="_blank" rel="noopener noreferrer" title="View OpenDeck releases on GitHub">v2.4.2</a>
+  <a id="version-badge" class="ver" href="https://github.com/JWCow/OpenDeck/releases" target="_blank" rel="noopener noreferrer" title="View OpenDeck releases on GitHub">v2.4.3</a>
 </div>
 <div id="clean-toast" class="clean-toast" role="status" aria-live="polite" hidden></div>
 
