@@ -105,10 +105,14 @@ async function main() {
     const state = await mainWindow.evaluate(async () => {
       const bridge = window.opendeckDesktop;
       const obsPortInfo = bridge ? await bridge.getObsPortInfo() : null;
+      const updateStatus = bridge?.getUpdateStatus ? await bridge.getUpdateStatus() : undefined;
       return {
         url: window.location.href,
         hasDesktopBridge: Boolean(bridge),
         bridgeVersion: bridge?.version || '',
+        hasGetUpdateStatus: typeof bridge?.getUpdateStatus === 'function',
+        hasOnUpdateAvailable: typeof bridge?.onUpdateAvailable === 'function',
+        updateStatus,
         obsPortInfo,
         hasDeckGlobal: Boolean(window.Deck),
         padCount: document.querySelectorAll('#grid .pad').length,
@@ -118,6 +122,12 @@ async function main() {
     assert(state.url.startsWith('app://opendeck/deck.html'), `Unexpected URL: ${state.url}`);
     assert.equal(state.hasDesktopBridge, true, 'Expected window.opendeckDesktop preload bridge');
     assert(state.bridgeVersion.length > 0, 'Expected non-empty opendeckDesktop.version');
+    assert.equal(state.hasGetUpdateStatus, true, 'Expected opendeckDesktop.getUpdateStatus');
+    assert.equal(state.hasOnUpdateAvailable, true, 'Expected opendeckDesktop.onUpdateAvailable');
+    assert(
+      state.updateStatus === null || typeof state.updateStatus === 'object',
+      'Expected opendeckDesktop.getUpdateStatus to resolve to null or status object',
+    );
     assert(state.obsPortInfo && typeof state.obsPortInfo === 'object', 'Expected IPC obsPortInfo response');
     assert.equal(state.hasDeckGlobal, true, 'Expected window.Deck global');
     assert(state.padCount > 0, `Expected rendered pads in #grid, got ${state.padCount}`);

@@ -888,6 +888,38 @@ body.edit-mode .select-bar { display: flex; }
   display: none !important;
 }
 
+/* Desktop App Background Update Banner */
+.app-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, var(--accent-soft) 0%, transparent 100%), var(--panel-elevated);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 12px;
+  min-width: 0;
+  box-shadow: var(--bar-shadow);
+}
+.app-update-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.32;
+}
+.app-update-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+[data-clean="1"] #app-update-banner {
+  display: none !important;
+}
+
 /* Main Workspace & Recessed Keycap Deck Well */
 .deck-body {
   flex: 1;
@@ -2439,7 +2471,7 @@ dialog::backdrop {
   body { gap: 4px; padding: 4px; }
   .bar { gap: 4px; padding: 3px 5px; }
   .page-bar, .deck-bar { padding: 3px 5px; }
-  .guidance-banner { gap: 5px; padding: 4px 7px; font-size: 11px; }
+  .guidance-banner, .app-update-banner { gap: 5px; padding: 4px 7px; font-size: 11px; }
   .grid { gap: 4px; padding: 4px; border-radius: 8px; }
   .pad { padding: 3px; border-radius: 7px; }
   .pad .tag { display: none; }

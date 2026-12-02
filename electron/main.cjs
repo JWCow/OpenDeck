@@ -61,7 +61,12 @@ const phoneHost = createPhoneHost({ rootDir: APP_ROOT, preferredPort: 8765 });
 let deckBridge = null;
 let bridgeReqSeq = 0;
 const pendingBridgeMerges = new Map();
+const STARTUP_UPDATE_DELAY_MS = 4000;
+const PERIODIC_UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 let updateCheckPromise = null;
+let latestUpdateStatus = null;
+let startupUpdateTimer = null;
+let periodicUpdateTimer = null;
 
 // Windows Chromium GPU processes can crash (0xC0000005) in Skia Graphite before
 // falling back; disabling SkiaGraphite keeps hardware gpu_compositing enabled.
@@ -402,10 +407,46 @@ function performUpdateCheck() {
   updateCheckPromise = checkForUpdates({
     currentVersion: pkg.version,
     fetchImpl: net.fetch.bind(net),
-  }).finally(() => {
-    updateCheckPromise = null;
-  });
+  })
+    .then((res) => {
+      if (res && res.ok) latestUpdateStatus = res;
+      return res;
+    })
+    .finally(() => {
+      updateCheckPromise = null;
+    });
   return updateCheckPromise;
+}
+
+async function runBackgroundUpdateCheck() {
+  try {
+    const res = await performUpdateCheck();
+    if (!res || !res.ok || !res.updateAvailable) return;
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('opendeck:update-available', res);
+    }
+  } catch {
+    // Background checks fail silently.
+  }
+}
+
+function scheduleBackgroundUpdateChecks() {
+  if (startupUpdateTimer) {
+    clearTimeout(startupUpdateTimer);
+    startupUpdateTimer = null;
+  }
+  startupUpdateTimer = setTimeout(() => {
+    startupUpdateTimer = null;
+    runBackgroundUpdateCheck().catch(() => {});
+  }, STARTUP_UPDATE_DELAY_MS);
+  if (typeof startupUpdateTimer.unref === 'function') startupUpdateTimer.unref();
+
+  if (!periodicUpdateTimer) {
+    periodicUpdateTimer = setInterval(() => {
+      runBackgroundUpdateCheck().catch(() => {});
+    }, PERIODIC_UPDATE_INTERVAL_MS);
+    if (typeof periodicUpdateTimer.unref === 'function') periodicUpdateTimer.unref();
+  }
 }
 
 async function runMenuUpdateCheck() {
@@ -809,6 +850,10 @@ function registerIpcHandlers() {
     return performUpdateCheck();
   });
 
+  ipcMain.handle('opendeck:get-update-status', () => {
+    return latestUpdateStatus;
+  });
+
   ipcMain.handle('opendeck:open-release-url', (_event, rawUrl) => {
     const targetUrl = isSafeReleaseUrl(rawUrl) ? rawUrl.trim() : RELEASES_URL;
     return shell.openExternal(targetUrl).then(() => true).catch(() => false);
@@ -997,6 +1042,10 @@ function createWindow() {
     syncObsPoller();
   });
 
+  mainWindow.webContents.once('did-finish-load', () => {
+    scheduleBackgroundUpdateChecks();
+  });
+
   mainWindow.webContents.once('did-fail-load', () => {
     closeSplashWindow();
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
@@ -1086,6 +1135,14 @@ if (gotSingleInstanceLock) {
     if (obsPollTimer) {
       clearInterval(obsPollTimer);
       obsPollTimer = null;
+    }
+    if (startupUpdateTimer) {
+      clearTimeout(startupUpdateTimer);
+      startupUpdateTimer = null;
+    }
+    if (periodicUpdateTimer) {
+      clearInterval(periodicUpdateTimer);
+      periodicUpdateTimer = null;
     }
     phoneHost.stop().catch(() => {});
     deckBridge?.stop().catch(() => {});

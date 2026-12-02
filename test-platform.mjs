@@ -398,6 +398,41 @@ async function testUpdateChecker() {
   });
   assert.equal(netErrRes.ok, false);
   assert.equal(netErrRes.error, 'offline');
+
+  const badTagRes = await checkForUpdates({
+    currentVersion: '2.4.1',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ tag_name: 'nightly-build' }),
+    }),
+  });
+  assert.equal(badTagRes.ok, false);
+  assert.match(badTagRes.error, /valid version/i);
+
+  const badCurRes = await checkForUpdates({
+    currentVersion: 'not-semver',
+    fetchImpl: async () => {
+      throw new Error('should not fetch');
+    },
+  });
+  assert.equal(badCurRes.ok, false);
+  assert.match(badCurRes.error, /Invalid current version/i);
+
+  const timeoutRes = await checkForUpdates({
+    currentVersion: '2.4.1',
+    timeoutMs: 15,
+    fetchImpl: (_url, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          const err = new Error('aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      }),
+  });
+  assert.equal(timeoutRes.ok, false);
+  assert.equal(timeoutRes.error, 'Request timed out');
   console.log('  ✓ electron/update-check.cjs');
 }
 

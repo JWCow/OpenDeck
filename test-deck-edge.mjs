@@ -3735,6 +3735,124 @@ try {
     await pageDesk.click('#btn-phone-done');
     await pageDesk.close();
 
+    // 19j. Desktop App automatic background update banner (non-blocking, Clean View, per-version dismiss, narrow dock)
+    const pageUpd = await ctxW2.newPage();
+    pageUpd.on('pageerror', (e) => pageErrors.push(e.message));
+    await pageUpd.addInitScript(({ version }) => {
+      window.__openedReleaseUrls = [];
+      window.__updateListeners = [];
+      window.__initialUpdateStatus = { ok: true, updateAvailable: false, currentVersion: version, latestVersion: version };
+      window.opendeckDesktop = {
+        version,
+        platform: 'win32',
+        getAlwaysOnTop: async () => false,
+        setAlwaysOnTop: async (v) => v,
+        onAlwaysOnTopChange: () => () => {},
+        getObsPortInfo: async () => ({ port: null, enabled: true, source: null }),
+        rediscoverObsPort: async () => ({ port: null, enabled: true, source: null }),
+        onObsPortChanged: () => () => {},
+        updateStatus: () => {},
+        onTriggerPanic: () => () => {},
+        onTriggerPad: () => () => {},
+        onSwitchPage: () => () => {},
+        getUpdateStatus: async () => window.__initialUpdateStatus,
+        onUpdateAvailable: (cb) => {
+          window.__updateListeners.push(cb);
+          return () => {
+            window.__updateListeners = window.__updateListeners.filter((fn) => fn !== cb);
+          };
+        },
+        openReleaseUrl: async (url) => {
+          window.__openedReleaseUrls.push(url);
+          return true;
+        },
+      };
+    }, { version: '2.4.2' });
+
+    await pageUpd.goto(DECK_URL);
+    await pageUpd.waitForSelector('#grid .pad');
+    assert.equal(await pageUpd.isVisible('#app-update-banner'), false, 'update banner hidden when up-to-date');
+
+    // Error payload stays hidden
+    await pageUpd.evaluate(() => {
+      for (const cb of window.__updateListeners) cb({ ok: false, error: 'Network error' });
+    });
+    assert.equal(await pageUpd.isVisible('#app-update-banner'), false, 'update banner hidden on background error');
+
+    // Newer version payload shows non-blocking banner
+    await pageUpd.evaluate(() => {
+      for (const cb of window.__updateListeners) {
+        cb({
+          ok: true,
+          updateAvailable: true,
+          currentVersion: '2.4.2',
+          latestVersion: '2.5.0',
+          releaseUrl: 'https://github.com/JWCow/OpenDeck/releases/tag/v2.5.0',
+        });
+      }
+    });
+    await pageUpd.waitForSelector('#app-update-banner:not([hidden])');
+    const bannerText = await pageUpd.textContent('#app-update-text');
+    assert.match(bannerText, /2\.5\.0/, 'banner shows latest version');
+    assert.match(bannerText, /2\.4\.2/, 'banner shows current version');
+
+    // Non-blocking: grid pad remains clickable while banner is visible
+    await pageUpd.click('#grid .pad:first-child');
+
+    // Narrow viewport (360x420) preserves scrollWidth <= clientWidth
+    await pageUpd.setViewportSize({ width: 360, height: 420 });
+    const noOverflow = await pageUpd.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    assert.equal(noOverflow, true, 'update banner wraps cleanly without horizontal overflow at 360x420');
+    await pageUpd.setViewportSize({ width: 1024, height: 768 });
+
+    // Clean View suppresses banner and exiting Clean View restores it
+    await pageUpd.click('#btn-clean-top');
+    assert.equal(await pageUpd.isVisible('#app-update-banner'), false, 'Clean View suppresses update banner');
+    await pageUpd.click('#btn-clean-exit');
+    assert.equal(await pageUpd.isVisible('#app-update-banner'), true, 'Exiting Clean View restores update banner');
+
+    // Download button invokes openReleaseUrl with validated URL
+    await pageUpd.click('#btn-app-update-download');
+    await pageUpd.waitForFunction(() => window.__openedReleaseUrls.length === 1);
+    const openedUrls = await pageUpd.evaluate(() => window.__openedReleaseUrls);
+    assert.equal(openedUrls[0], 'https://github.com/JWCow/OpenDeck/releases/tag/v2.5.0');
+
+    // Dismiss persists per-version in localStorage
+    await pageUpd.click('#btn-app-update-dismiss');
+    assert.equal(await pageUpd.isVisible('#app-update-banner'), false, 'Dismiss hides update banner');
+    const dismissedVer = await pageUpd.evaluate(() => localStorage.getItem('opendeck_dismissed_update_version'));
+    assert.equal(dismissedVer, '2.5.0', 'Dismiss persists normalized version in localStorage');
+
+    // Reload with same dismissed version keeps banner hidden; newer version reappears
+    await pageUpd.addInitScript(({ version }) => {
+      window.__initialUpdateStatus = {
+        ok: true,
+        updateAvailable: true,
+        currentVersion: version,
+        latestVersion: '2.5.0',
+        releaseUrl: 'https://github.com/JWCow/OpenDeck/releases/tag/v2.5.0',
+      };
+    }, { version: '2.4.2' });
+    await pageUpd.reload();
+    await pageUpd.waitForSelector('#grid .pad');
+    await pageUpd.waitForTimeout(50);
+    assert.equal(await pageUpd.isVisible('#app-update-banner'), false, 'Dismissed v2.5.0 stays hidden across reload');
+
+    await pageUpd.evaluate(() => {
+      for (const cb of window.__updateListeners) {
+        cb({
+          ok: true,
+          updateAvailable: true,
+          currentVersion: '2.4.2',
+          latestVersion: '2.6.0',
+          releaseUrl: 'https://github.com/JWCow/OpenDeck/releases/tag/v2.6.0',
+        });
+      }
+    });
+    await pageUpd.waitForSelector('#app-update-banner:not([hidden])');
+    assert.match(await pageUpd.textContent('#app-update-text'), /2\.6\.0/, 'Newer v2.6.0 reappears after v2.5.0 dismissal');
+    await pageUpd.close();
+
     assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join('; ')}`);
     await ctxW2.close();
     console.log('  ✓ Wave 1-3 features (sync fixes, text/counter, hold/auto-off, stats v2, wait_event, meters, fallback/lock, Tap-to-Assign, a11y, Desktop Phone Host)');
