@@ -92,6 +92,7 @@
       topBtn.classList.toggle('on', on);
       topBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
+    if (on) Deck.closeTutorial?.({ markSeen: false });
     Deck.updateGuidanceBanner?.();
   }
 
@@ -252,6 +253,8 @@
   $('btn-manage-pages')?.addEventListener('click', () => Deck.openPagesManager?.());
   $('btn-manage-pages-menu')?.addEventListener('click', () => Deck.openPagesManager?.());
   $('btn-quick-search')?.addEventListener('click', () => Deck.openQuickSearch?.());
+  $('btn-tutorial')?.addEventListener('click', () => Deck.startTutorial?.(0));
+  $('btn-tutorial-top')?.addEventListener('click', () => Deck.startTutorial?.(0));
 
   $('btn-export').addEventListener('click', () => {
     const out = Deck.exportConfig();
@@ -718,6 +721,12 @@
     const textEl = $('guidance-text');
     const primaryBtn = $('btn-guidance-primary');
     const secondaryBtn = $('btn-guidance-secondary');
+    const tutorialBtn = $('btn-guidance-tutorial');
+    if (tutorialBtn) {
+      let seen = false;
+      try { seen = localStorage.getItem('opendeck_tutorial_seen') === '1'; } catch {}
+      tutorialBtn.hidden = seen;
+    }
     const isConnected = Deck.obs?.status === 'ok';
     const isConnecting = Deck.obs?.status === 'wait';
 
@@ -769,6 +778,9 @@
     } else if (guidanceMode === 'empty') {
       $('btn-edit')?.click();
     }
+  });
+  $('btn-guidance-tutorial')?.addEventListener('click', () => {
+    Deck.startTutorial?.(0);
   });
   $('btn-guidance-dismiss')?.addEventListener('click', () => {
     if (guidanceMode === 'disconnected' || guidanceMode === 'empty') {
