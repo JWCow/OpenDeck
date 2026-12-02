@@ -30,6 +30,7 @@
       "obs-discovery.cjs",
       "window-state.cjs",
       "phone-host.cjs",
+      "deck-bridge.cjs",
       "assets/**/*",
       {
         "from": ".staged-app",
