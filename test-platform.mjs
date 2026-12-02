@@ -15,6 +15,12 @@ const require = createRequire(import.meta.url);
 const { discoverObsPort, isSameObsDiscovery, parseValidPort } = require('./electron/obs-discovery.cjs');
 const { createPhoneHost, generateQrSvg, scrubLayoutForPhone } = require('./electron/phone-host.cjs');
 const { createDeckBridge, scrubDeckState } = require('./electron/deck-bridge.cjs');
+const {
+  RELEASES_URL,
+  compareVersions,
+  isSafeReleaseUrl,
+  checkForUpdates,
+} = require('./electron/update-check.cjs');
 
 async function rawGetStatus(port, rawRequestPath) {
   return new Promise((resolve, reject) => {
@@ -331,12 +337,77 @@ async function testDeckBridgeAndCli() {
   }
 }
 
+async function testUpdateChecker() {
+  assert.equal(compareVersions('v2.4.2', '2.4.1'), 1, 'newer patch detected');
+  assert.equal(compareVersions('2.4.1', '2.4.1'), 0, 'equal versions detected');
+  assert.equal(compareVersions('2.4.0', '2.4.1'), -1, 'older version detected');
+  assert.equal(compareVersions('2.4.1', '2.4.1-beta.1'), 1, 'release beats prerelease');
+  assert.equal(compareVersions('2.4.1-beta.2', '2.4.1-beta.1'), 1, 'prerelease ordering');
+  assert.equal(compareVersions('invalid', '2.4.1'), null, 'invalid version returns null');
+
+  assert.equal(isSafeReleaseUrl('https://github.com/JWCow/OpenDeck/releases/tag/v2.4.2'), true);
+  assert.equal(isSafeReleaseUrl('http://github.com/JWCow/OpenDeck/releases'), false);
+  assert.equal(isSafeReleaseUrl('https://evil.example/JWCow/OpenDeck/releases'), false);
+  assert.equal(isSafeReleaseUrl('javascript:alert(1)'), false);
+
+  const newerRes = await checkForUpdates({
+    currentVersion: '2.4.1',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        tag_name: 'v2.5.0',
+        html_url: 'https://github.com/JWCow/OpenDeck/releases/tag/v2.5.0',
+        name: 'OpenDeck v2.5.0',
+        published_at: '2026-12-01T00:00:00Z',
+      }),
+    }),
+  });
+  assert.equal(newerRes.ok, true);
+  assert.equal(newerRes.updateAvailable, true);
+  assert.equal(newerRes.latestVersion, '2.5.0');
+  assert.equal(newerRes.releaseUrl, 'https://github.com/JWCow/OpenDeck/releases/tag/v2.5.0');
+
+  const sameRes = await checkForUpdates({
+    currentVersion: '2.4.1',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        tag_name: 'v2.4.1',
+        html_url: 'https://evil.example/phish',
+      }),
+    }),
+  });
+  assert.equal(sameRes.ok, true);
+  assert.equal(sameRes.updateAvailable, false);
+  assert.equal(sameRes.releaseUrl, RELEASES_URL, 'unsafe html_url falls back to RELEASES_URL');
+
+  const errRes = await checkForUpdates({
+    currentVersion: '2.4.1',
+    fetchImpl: async () => ({ ok: false, status: 503 }),
+  });
+  assert.equal(errRes.ok, false);
+  assert.match(errRes.error, /503/);
+
+  const netErrRes = await checkForUpdates({
+    currentVersion: '2.4.1',
+    fetchImpl: async () => {
+      throw new Error('offline');
+    },
+  });
+  assert.equal(netErrRes.ok, false);
+  assert.equal(netErrRes.error, 'offline');
+  console.log('  ✓ electron/update-check.cjs');
+}
+
 async function main() {
   console.log('Running OpenDeck platform unit & HTTP checks...');
   await testObsDiscovery();
   await testPhoneHost();
   await testLanHelper();
   await testDeckBridgeAndCli();
+  await testUpdateChecker();
   console.log('PASS: all platform checks succeeded.');
 }
 

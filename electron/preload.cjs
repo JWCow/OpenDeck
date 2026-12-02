@@ -43,4 +43,6 @@ contextBridge.exposeInMainWorld('opendeckDesktop', {
   consumePendingImports: () => ipcRenderer.invoke('opendeck:consume-pending-imports'),
   onMergePages: (callback) => subscribe('opendeck:merge-pages', callback),
   sendMergePagesResult: (result) => ipcRenderer.send('opendeck:merge-pages-result', result),
+  checkForUpdates: () => ipcRenderer.invoke('opendeck:check-for-updates'),
+  openReleaseUrl: (url) => ipcRenderer.invoke('opendeck:open-release-url', url),
 });
