@@ -20,51 +20,77 @@
       body: 'Click the connection pill to enter your OBS WebSocket host, port, and password. OpenDeck connects locally over WebSocket v5 with zero cloud backend.',
     },
     {
-      id: 'auto-import',
-      targetSelector: '#btn-auto-import',
-      fallbackSelector: '#btn-more',
-      title: '2. Auto-Import Pages',
-      body: 'Open Settings → Auto-Import Pages… to generate ready-to-use Pages from your OBS scenes, sources, and audio inputs—100% read-only and safe.',
-    },
-    {
       id: 'edit-mode',
       targetSelector: '#btn-edit',
       fallbackSelector: '#top-bar',
-      title: '3. Edit Mode & Command Palette',
+      title: '2. Edit Mode & Command Palette',
       body: 'Toggle Edit Mode to configure pads, drag-swap slots, or open the Command Palette to drop OBS actions, Timed Macros, and custom icons onto your grid.',
     },
     {
       id: 'pages-grid',
       targetSelector: '#btn-deck-cfg',
       fallbackSelector: '#deck-bar',
-      title: '4. Pages & Grid Settings',
+      title: '3. Pages & Grid Settings',
       body: 'Switch between Pages in the Page bar, add or manage Pages, resize your grid (up to 12×12), or link a Page to auto-switch with an OBS scene.',
     },
     {
-      id: 'phone-clean',
+      id: 'settings-menu',
       targetSelector: '#btn-more',
       fallbackSelector: '#top-bar',
-      title: '5. Display & Toolbar Settings',
-      body: 'Open Settings to adjust Text Size (A-/A+), switch Dark/Light theme, toggle the toolbar PANIC button, enable Keep Screen Awake & Haptic Feedback, or enter Clean View.',
+      title: '4. Open the Settings Menu',
+      body: 'Click Settings to access OBS tools, Display & Toolbar controls, Safety & Backups, Deck Layouts, and Desktop App options. Let\u2019s open it and tour each section.',
     },
     {
-      id: 'safety-layouts',
-      targetSelector: '#btn-panic',
-      fallbackSelector: '#btn-more',
-      title: '6. Safety, Snapshots & Layouts',
-      body: 'In Settings, configure PANIC reset steps, restore automatic Layout Snapshots, manage Pages, or Export / Import Deck & Page JSONs (passwords are never exported).',
+      id: 'settings-obs',
+      openMoreMenu: true,
+      targetSelector: '#menu-group-obs',
+      fallbackSelector: '#more-menu',
+      title: '5. Settings: OBS Studio & Auto-Import',
+      body: 'Open Connection settings, Sync with OBS, run Auto-Import Pages (100% read-only) to build Pages from your OBS scenes, or launch Phone Deck (QR).',
     },
     {
-      id: 'phone-desktop',
+      id: 'settings-display',
+      openMoreMenu: true,
+      targetSelector: '#menu-group-display',
+      fallbackSelector: '#more-menu',
+      title: '6. Settings: Display & Toolbar',
+      body: 'Adjust Text Size (A-/A+), switch Dark/Light theme, show or hide the toolbar PANIC button, toggle Keep Screen Awake & Haptic Feedback, or enter Clean View.',
+    },
+    {
+      id: 'settings-safety',
+      openMoreMenu: true,
+      targetSelector: '#menu-group-safety',
+      fallbackSelector: '#more-menu',
+      title: '7. Settings: Safety & Backups',
+      body: 'Run an immediate PANIC Reset to abort active Timed Macros & Auto-Off timers, configure custom PANIC steps, or restore automatic Layout Snapshots.',
+    },
+    {
+      id: 'settings-layouts',
+      openMoreMenu: true,
+      targetSelector: '#menu-group-layouts',
+      fallbackSelector: '#more-menu',
+      title: '8. Settings: Deck Layouts',
+      body: 'Search or bulk-manage Pages, Export your Deck JSON (passwords are never exported), Import a full Deck, append Pages with Import Pages, or Import from Link.',
+    },
+    {
+      id: 'phone-clean',
       targetSelector: '#btn-phone-top',
       fallbackSelector: '#btn-clean-top',
-      title: '7. Phone Deck, Clean View & Desktop',
-      body: 'Launch Phone Deck (QR) to control OBS over Wi-Fi, or toggle Clean View for docks. In the Desktop App, Settings also adds Always on Top, OBS port re-detect, and update checks.',
+      title: '9. Phone Deck & Clean View',
+      body: 'Use the quick toolbar buttons anytime to launch Phone Deck (QR) over Wi-Fi or toggle Clean View for compact OBS Custom Browser Docks.',
+    },
+    {
+      id: 'panic-desktop',
+      targetSelector: '#btn-panic',
+      fallbackSelector: '#top-bar',
+      title: '10. Toolbar PANIC & Desktop App',
+      body: 'Hit PANIC anytime to abort active macros and run your safety reset. In the Desktop App, Settings also adds Always on Top, OBS port re-detect, and update checks.',
     },
   ]);
 
   let currentStep = 0;
   let open = false;
+  let tutorialOpenedMenu = false;
   let previousFocus = null;
   let overlayEl = null;
   let spotlightEl = null;
@@ -166,10 +192,27 @@
     const target = resolveTarget(step);
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const menuEl = document.getElementById('more-menu');
+    const inMenu = Boolean(menuEl && !menuEl.hidden && target && menuEl.contains(target));
 
     let targetRect = null;
     if (target) {
-      const r = target.getBoundingClientRect();
+      if (inMenu) {
+        try {
+          target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        } catch {}
+      }
+      let r = target.getBoundingClientRect();
+      if (inMenu) {
+        const mr = menuEl.getBoundingClientRect();
+        const clippedTop = Math.max(r.top, mr.top);
+        const clippedBottom = Math.min(r.bottom, mr.bottom);
+        const clippedLeft = Math.max(r.left, mr.left);
+        const clippedRight = Math.min(r.right, mr.right);
+        if (clippedBottom > clippedTop && clippedRight > clippedLeft) {
+          r = { left: clippedLeft, top: clippedTop, right: clippedRight, bottom: clippedBottom };
+        }
+      }
       const pad = 4;
       const left = Math.max(2, r.left - pad);
       const top = Math.max(2, r.top - pad);
@@ -199,19 +242,26 @@
 
     if (targetRect) {
       const gap = 10;
-      const fitsBelow = targetRect.bottom + gap + ch <= vh - VIEWPORT_PAD;
-      const fitsAbove = targetRect.top - gap - ch >= VIEWPORT_PAD;
-      if (fitsBelow) {
-        y = targetRect.bottom + gap;
-      } else if (fitsAbove) {
-        y = targetRect.top - gap - ch;
+      const menuRect = inMenu ? menuEl.getBoundingClientRect() : null;
+      const sideLeftX = menuRect ? menuRect.left - gap - cw : -1;
+      if (inMenu && sideLeftX >= VIEWPORT_PAD) {
+        x = sideLeftX;
+        y = targetRect.top;
       } else {
-        // Place in whichever vertical half has more room, clamped below
-        const spaceBelow = vh - targetRect.bottom;
-        const spaceAbove = targetRect.top;
-        y = spaceBelow >= spaceAbove ? targetRect.bottom + gap : targetRect.top - gap - ch;
+        const fitsBelow = targetRect.bottom + gap + ch <= vh - VIEWPORT_PAD;
+        const fitsAbove = targetRect.top - gap - ch >= VIEWPORT_PAD;
+        if (fitsBelow) {
+          y = targetRect.bottom + gap;
+        } else if (fitsAbove) {
+          y = targetRect.top - gap - ch;
+        } else {
+          // Place in whichever vertical half has more room, clamped below
+          const spaceBelow = vh - targetRect.bottom;
+          const spaceAbove = targetRect.top;
+          y = spaceBelow >= spaceAbove ? targetRect.bottom + gap : targetRect.top - gap - ch;
+        }
+        x = targetRect.left + (targetRect.width - cw) / 2;
       }
-      x = targetRect.left + (targetRect.width - cw) / 2;
     }
 
     const maxX = Math.max(VIEWPORT_PAD, vw - cw - VIEWPORT_PAD);
@@ -227,6 +277,14 @@
     if (!open || !cardEl) return;
     const step = TUTORIAL_STEPS[currentStep];
     const total = TUTORIAL_STEPS.length;
+
+    if (step.openMoreMenu) {
+      Deck.setMoreMenu?.(true);
+      tutorialOpenedMenu = true;
+    } else if (tutorialOpenedMenu) {
+      Deck.setMoreMenu?.(false);
+      tutorialOpenedMenu = false;
+    }
 
     countEl.textContent = `${currentStep + 1} / ${total}`;
     titleEl.textContent = String(step.title || '');
@@ -329,6 +387,10 @@
     if (!open) return;
     open = false;
     if (overlayEl) overlayEl.hidden = true;
+    if (tutorialOpenedMenu) {
+      Deck.setMoreMenu?.(false);
+      tutorialOpenedMenu = false;
+    }
     document.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('resize', onResize);
     if (markSeen) markTutorialSeen();

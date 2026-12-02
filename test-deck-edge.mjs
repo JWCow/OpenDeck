@@ -4025,14 +4025,14 @@ try {
     assert.equal(step1.role, 'dialog', 'tutorial card has role="dialog"');
     assert.equal(step1.modal, 'true', 'tutorial card has aria-modal="true"');
     assert.ok(step1.bgColor && step1.bgColor !== 'rgba(0, 0, 0, 0)' && step1.bgColor !== 'transparent', `tutorial card must have opaque background, got ${step1.bgColor}`);
-    assert.equal(step1.count, '1 / 7', 'step counter starts at 1 / 7');
+    assert.equal(step1.count, '1 / 10', 'step counter starts at 1 / 10');
     assert.ok(step1.title.length > 0, 'step 1 has title');
     assert.ok(step1.body.length > 0, 'step 1 has body');
     assert.equal(await pageTut.isDisabled('#tutorial-back'), true, 'Back is disabled on step 1');
 
     // Next button -> step 2, spotlight visible
     await pageTut.click('#tutorial-next');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 7', 'Next advances to 2 / 7');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 10', 'Next advances to 2 / 10');
     const spot2 = await pageTut.evaluate(() => {
       const s = document.getElementById('tutorial-spotlight');
       const r = s?.getBoundingClientRect();
@@ -4043,13 +4043,55 @@ try {
 
     // Keyboard ArrowRight / ArrowLeft
     await pageTut.keyboard.press('ArrowRight');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '3 / 7', 'ArrowRight advances to 3 / 7');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '3 / 10', 'ArrowRight advances to 3 / 10');
     await pageTut.keyboard.press('ArrowLeft');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 7', 'ArrowLeft returns to 2 / 7');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 10', 'ArrowLeft returns to 2 / 10');
 
-    // Advance to step 7 -> Finish button
-    for (let i = 0; i < 5; i++) await pageTut.click('#tutorial-next');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '7 / 7', 'reaches step 7 / 7');
+    // Advance to steps 5-8: Settings menu opens automatically and highlights each section
+    for (let i = 0; i < 3; i++) await pageTut.click('#tutorial-next');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '5 / 10', 'reaches step 5 / 10');
+    for (const [stepNum, groupId] of [
+      [5, 'menu-group-obs'],
+      [6, 'menu-group-display'],
+      [7, 'menu-group-safety'],
+      [8, 'menu-group-layouts'],
+    ]) {
+      assert.equal(
+        await pageTut.textContent('#tutorial-step-count'),
+        `${stepNum} / 10`,
+        `Settings section step ${stepNum} / 10`
+      );
+      const menuState = await pageTut.evaluate((gid) => {
+        const menu = document.getElementById('more-menu');
+        const grp = document.getElementById(gid);
+        const spot = document.getElementById('tutorial-spotlight');
+        const sr = spot?.getBoundingClientRect();
+        const gr = grp?.getBoundingClientRect();
+        return {
+          menuHidden: menu?.hidden,
+          spotHidden: spot?.hidden,
+          spotW: sr?.width || 0,
+          spotH: sr?.height || 0,
+          grpW: gr?.width || 0,
+          grpH: gr?.height || 0,
+        };
+      }, groupId);
+      assert.equal(menuState.menuHidden, false, `step ${stepNum}: #more-menu is open`);
+      assert.equal(menuState.spotHidden, false, `step ${stepNum}: spotlight visible on #${groupId}`);
+      assert.ok(menuState.spotW > 0 && menuState.spotH > 0, `step ${stepNum}: spotlight has non-zero bounds`);
+      assert.ok(menuState.grpW > 0 && menuState.grpH > 0, `step ${stepNum}: #${groupId} has non-zero bounds`);
+      await pageTut.click('#tutorial-next');
+    }
+
+    // Step 9 closes #more-menu automatically; step 10 shows Finish
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '9 / 10', 'reaches step 9 / 10');
+    assert.equal(
+      await pageTut.evaluate(() => document.getElementById('more-menu')?.hidden),
+      true,
+      'step 9 closes #more-menu automatically'
+    );
+    await pageTut.click('#tutorial-next');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '10 / 10', 'reaches step 10 / 10');
     assert.equal((await pageTut.textContent('#tutorial-next')).trim(), 'Finish', 'final step button says Finish');
 
     // Finish closes tour and persists opendeck_tutorial_seen
@@ -4074,7 +4116,7 @@ try {
     // Replay via compact ? button even after seen, then Escape closes and restores focus
     await pageTut.click('#btn-tutorial-top');
     await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '1 / 7', '? button replays tour from step 1');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '1 / 10', '? button replays tour from step 1');
     await pageTut.keyboard.press('Escape');
     await pageTut.waitForFunction(() => document.getElementById('tutorial-overlay')?.hidden === true);
     assert.equal(
@@ -4097,11 +4139,11 @@ try {
       'Skip sets opendeck_tutorial_seen=1'
     );
 
-    // Narrow 360x420 dock clamping & no horizontal overflow across all 5 steps
+    // Narrow 360x420 dock clamping & no horizontal overflow across all 10 steps
     await pageTut.setViewportSize({ width: 360, height: 420 });
     await pageTut.click('#btn-tutorial-top');
     await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
-    for (let s = 1; s <= 5; s++) {
+    for (let s = 1; s <= 10; s++) {
       const metrics = await pageTut.evaluate(() => {
         const card = document.getElementById('tutorial-card').getBoundingClientRect();
         const nextR = document.getElementById('tutorial-next').getBoundingClientRect();
