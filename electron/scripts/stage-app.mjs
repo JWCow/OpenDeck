@@ -28,6 +28,7 @@ const CANONICAL_FILES = [
   'deck/ui-pages.js',
   'deck/ui-palette.js',
   'deck/ui-select.js',
+  'deck/ui-tutorial.js',
 ];
 
 function verifyHtmlRefsCovered(deckHtml, stagedSet) {

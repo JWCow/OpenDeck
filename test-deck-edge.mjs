@@ -3860,6 +3860,153 @@ try {
   }
   }
 
+  // =========================================================================
+  // 21. Interactive Spotlight Tutorial / Walkthrough (Issue #37)
+  // =========================================================================
+  if (!ONLY_SECTION || ONLY_SECTION === '21') {
+    const ctxTut = await browser.newContext({ viewport: { width: 900, height: 700 } });
+    const pageTut = await ctxTut.newPage();
+    const tutErrors = [];
+    pageTut.on('pageerror', (e) => tutErrors.push(e.message));
+    await pageTut.goto(DECK_URL);
+    await pageTut.waitForSelector('#grid .pad');
+
+    // Launch from Settings menu (#btn-tutorial)
+    await clickMenuItem(pageTut, '#btn-tutorial');
+    await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
+    const step1 = await pageTut.evaluate(() => ({
+      role: document.getElementById('tutorial-card')?.getAttribute('role'),
+      modal: document.getElementById('tutorial-card')?.getAttribute('aria-modal'),
+      count: document.getElementById('tutorial-step-count')?.textContent?.trim(),
+      title: document.getElementById('tutorial-title')?.textContent?.trim(),
+      body: document.getElementById('tutorial-body')?.textContent?.trim(),
+    }));
+    assert.equal(step1.role, 'dialog', 'tutorial card has role="dialog"');
+    assert.equal(step1.modal, 'true', 'tutorial card has aria-modal="true"');
+    assert.equal(step1.count, '1 / 5', 'step counter starts at 1 / 5');
+    assert.ok(step1.title.length > 0, 'step 1 has title');
+    assert.ok(step1.body.length > 0, 'step 1 has body');
+    assert.equal(await pageTut.isDisabled('#tutorial-back'), true, 'Back is disabled on step 1');
+
+    // Next button -> step 2, spotlight visible
+    await pageTut.click('#tutorial-next');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 5', 'Next advances to 2 / 5');
+    const spot2 = await pageTut.evaluate(() => {
+      const s = document.getElementById('tutorial-spotlight');
+      const r = s?.getBoundingClientRect();
+      return { hidden: s?.hidden, w: r?.width || 0, h: r?.height || 0 };
+    });
+    assert.equal(spot2.hidden, false, 'spotlight visible on step 2');
+    assert.ok(spot2.w > 0 && spot2.h > 0, 'spotlight has non-zero bounds');
+
+    // Keyboard ArrowRight / ArrowLeft
+    await pageTut.keyboard.press('ArrowRight');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '3 / 5', 'ArrowRight advances to 3 / 5');
+    await pageTut.keyboard.press('ArrowLeft');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 5', 'ArrowLeft returns to 2 / 5');
+
+    // Advance to step 5 -> Finish button
+    await pageTut.click('#tutorial-next');
+    await pageTut.click('#tutorial-next');
+    await pageTut.click('#tutorial-next');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '5 / 5', 'reaches step 5 / 5');
+    assert.equal((await pageTut.textContent('#tutorial-next')).trim(), 'Finish', 'final step button says Finish');
+
+    // Finish closes tour and persists opendeck_tutorial_seen
+    await pageTut.click('#tutorial-next');
+    await pageTut.waitForFunction(() => document.getElementById('tutorial-overlay')?.hidden === true);
+    assert.equal(
+      await pageTut.evaluate(() => localStorage.getItem('opendeck_tutorial_seen')),
+      '1',
+      'completing tour sets opendeck_tutorial_seen=1'
+    );
+    assert.equal(
+      await pageTut.evaluate(() => document.getElementById('btn-guidance-tutorial')?.hidden),
+      true,
+      'guidance banner tutorial button hides once seen'
+    );
+
+    // Replay via compact ? button even after seen, then Escape closes and restores focus
+    await pageTut.click('#btn-tutorial-top');
+    await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '1 / 5', '? button replays tour from step 1');
+    await pageTut.keyboard.press('Escape');
+    await pageTut.waitForFunction(() => document.getElementById('tutorial-overlay')?.hidden === true);
+    assert.equal(
+      await pageTut.evaluate(() => document.activeElement?.id),
+      'btn-tutorial-top',
+      'Escape restores focus to ? trigger'
+    );
+
+    // Launch from #guidance-banner when unseen, and Skip persists seen
+    await pageTut.evaluate(() => localStorage.removeItem('opendeck_tutorial_seen'));
+    await pageTut.reload();
+    await pageTut.waitForSelector('#btn-guidance-tutorial:not([hidden])');
+    await pageTut.click('#btn-guidance-tutorial');
+    await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
+    await pageTut.click('#tutorial-skip');
+    await pageTut.waitForFunction(() => document.getElementById('tutorial-overlay')?.hidden === true);
+    assert.equal(
+      await pageTut.evaluate(() => localStorage.getItem('opendeck_tutorial_seen')),
+      '1',
+      'Skip sets opendeck_tutorial_seen=1'
+    );
+
+    // Narrow 360x420 dock clamping & no horizontal overflow across all 5 steps
+    await pageTut.setViewportSize({ width: 360, height: 420 });
+    await pageTut.click('#btn-tutorial-top');
+    await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
+    for (let s = 1; s <= 5; s++) {
+      const metrics = await pageTut.evaluate(() => {
+        const card = document.getElementById('tutorial-card').getBoundingClientRect();
+        const nextR = document.getElementById('tutorial-next').getBoundingClientRect();
+        return {
+          scrollW: document.documentElement.scrollWidth,
+          clientW: document.documentElement.clientWidth,
+          cardLeft: card.left,
+          cardTop: card.top,
+          cardRight: card.right,
+          cardBottom: card.bottom,
+          nextRight: nextR.right,
+          nextBottom: nextR.bottom,
+        };
+      });
+      assert.ok(
+        metrics.scrollW <= metrics.clientW,
+        `360x420 step ${s}: scrollWidth (${metrics.scrollW}) <= clientWidth (${metrics.clientW})`
+      );
+      assert.ok(
+        metrics.cardLeft >= 0 && metrics.cardTop >= 0 && metrics.cardRight <= 360 && metrics.cardBottom <= 420,
+        `360x420 step ${s}: card fits within 360x420 (${JSON.stringify(metrics)})`
+      );
+      assert.ok(
+        metrics.nextRight <= 360 && metrics.nextBottom <= 420,
+        `360x420 step ${s}: Next/Finish button fits within 360x420`
+      );
+      await pageTut.click('#tutorial-next');
+    }
+
+    // Clean View (?clean=1 / [data-clean="1"]) suppresses tutorial triggers & startTutorial
+    await pageTut.goto(`${DECK_URL}?clean=1`);
+    await pageTut.waitForSelector('#grid .pad');
+    const cleanState = await pageTut.evaluate(() => ({
+      cleanAttr: document.documentElement.dataset.clean,
+      topBtnDisplay: getComputedStyle(document.getElementById('btn-tutorial-top')).display,
+      bannerHidden: document.getElementById('guidance-banner').hidden,
+      started: Deck.startTutorial(0),
+      isOpen: Deck.isTutorialOpen(),
+    }));
+    assert.equal(cleanState.cleanAttr, '1', 'Clean View sets data-clean=1');
+    assert.equal(cleanState.topBtnDisplay, 'none', '? trigger hidden in Clean View');
+    assert.equal(cleanState.bannerHidden, true, 'guidance banner hidden in Clean View');
+    assert.equal(cleanState.started, false, 'startTutorial suppressed in Clean View');
+    assert.equal(cleanState.isOpen, false, 'tutorial remains closed in Clean View');
+
+    assert.deepEqual(tutErrors, [], `unexpected page errors: ${tutErrors.join('; ')}`);
+    await ctxTut.close();
+    console.log('  ✓ interactive spotlight tutorial (entry points, keyboard nav, localStorage, 360x420 clamping, Clean View)');
+  }
+
   console.log('\nPASS: all deck edge E2E checks succeeded.');
 } finally {
   if (browser) await browser.close();
