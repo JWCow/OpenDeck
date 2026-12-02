@@ -4011,15 +4011,20 @@ try {
     await pageTut.evaluate(() => localStorage.removeItem('opendeck_tutorial_seen'));
     await clickMenuItem(pageTut, '#btn-tutorial');
     await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
-    const step1 = await pageTut.evaluate(() => ({
-      role: document.getElementById('tutorial-card')?.getAttribute('role'),
-      modal: document.getElementById('tutorial-card')?.getAttribute('aria-modal'),
-      count: document.getElementById('tutorial-step-count')?.textContent?.trim(),
-      title: document.getElementById('tutorial-title')?.textContent?.trim(),
-      body: document.getElementById('tutorial-body')?.textContent?.trim(),
-    }));
+    const step1 = await pageTut.evaluate(() => {
+      const card = document.getElementById('tutorial-card');
+      return {
+        role: card?.getAttribute('role'),
+        modal: card?.getAttribute('aria-modal'),
+        bgColor: card ? getComputedStyle(card).backgroundColor : '',
+        count: document.getElementById('tutorial-step-count')?.textContent?.trim(),
+        title: document.getElementById('tutorial-title')?.textContent?.trim(),
+        body: document.getElementById('tutorial-body')?.textContent?.trim(),
+      };
+    });
     assert.equal(step1.role, 'dialog', 'tutorial card has role="dialog"');
     assert.equal(step1.modal, 'true', 'tutorial card has aria-modal="true"');
+    assert.ok(step1.bgColor && step1.bgColor !== 'rgba(0, 0, 0, 0)' && step1.bgColor !== 'transparent', `tutorial card must have opaque background, got ${step1.bgColor}`);
     assert.equal(step1.count, '1 / 5', 'step counter starts at 1 / 5');
     assert.ok(step1.title.length > 0, 'step 1 has title');
     assert.ok(step1.body.length > 0, 'step 1 has body');
