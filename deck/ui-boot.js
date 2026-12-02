@@ -793,9 +793,7 @@
     const secondaryBtn = $('btn-guidance-secondary');
     const tutorialBtn = $('btn-guidance-tutorial');
     if (tutorialBtn) {
-      let seen = false;
-      try { seen = localStorage.getItem('opendeck_tutorial_seen') === '1'; } catch {}
-      tutorialBtn.hidden = seen;
+      tutorialBtn.hidden = Boolean(Deck.isTutorialSeen?.());
     }
     const isConnected = Deck.obs?.status === 'ok';
     const isConnecting = Deck.obs?.status === 'wait';

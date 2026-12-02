@@ -3989,7 +3989,26 @@ try {
     await pageTut.goto(DECK_URL);
     await pageTut.waitForSelector('#grid .pad');
 
-    // Launch from Settings menu (#btn-tutorial)
+    // Before seen, Deck.isTutorialSeen() is false
+    assert.equal(
+      await pageTut.evaluate(() => Deck.isTutorialSeen()),
+      false,
+      'Deck.isTutorialSeen() is false initially'
+    );
+
+    // Launch from Settings menu (#btn-tutorial); closing restores focus to #btn-more since #btn-tutorial is hidden
+    await clickMenuItem(pageTut, '#btn-tutorial');
+    await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
+    await pageTut.keyboard.press('Escape');
+    await pageTut.waitForFunction(() => document.getElementById('tutorial-overlay')?.hidden === true);
+    assert.equal(
+      await pageTut.evaluate(() => document.activeElement?.id),
+      'btn-more',
+      'Escape restores focus to #btn-more when #btn-tutorial is inside hidden #more-menu'
+    );
+
+    // Reset seen flag and re-launch from Settings menu (#btn-tutorial) for step-through
+    await pageTut.evaluate(() => localStorage.removeItem('opendeck_tutorial_seen'));
     await clickMenuItem(pageTut, '#btn-tutorial');
     await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
     const step1 = await pageTut.evaluate(() => ({
@@ -4037,6 +4056,11 @@ try {
       await pageTut.evaluate(() => localStorage.getItem('opendeck_tutorial_seen')),
       '1',
       'completing tour sets opendeck_tutorial_seen=1'
+    );
+    assert.equal(
+      await pageTut.evaluate(() => Deck.isTutorialSeen()),
+      true,
+      'Deck.isTutorialSeen() is true after completing tour'
     );
     assert.equal(
       await pageTut.evaluate(() => document.getElementById('btn-guidance-tutorial')?.hidden),

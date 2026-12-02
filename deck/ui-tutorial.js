@@ -1,6 +1,6 @@
 /**
  * Interactive spotlight tutorial / step-by-step walkthrough (zero-dependency, file:// safe).
- * Attaches Deck.startTutorial, Deck.closeTutorial, Deck.isTutorialOpen, Deck.TUTORIAL_STEPS.
+ * Attaches Deck.startTutorial, Deck.closeTutorial, Deck.isTutorialOpen, Deck.isTutorialSeen, Deck.TUTORIAL_STEPS.
  */
 (() => {
   'use strict';
@@ -65,6 +65,14 @@
 
   function isCleanView() {
     return document.documentElement.dataset.clean === '1';
+  }
+
+  function isTutorialSeen() {
+    try {
+      return localStorage.getItem(SEEN_KEY) === '1';
+    } catch {
+      return false;
+    }
   }
 
   function markTutorialSeen() {
@@ -205,11 +213,10 @@
     if (!open || !cardEl) return;
     const step = TUTORIAL_STEPS[currentStep];
     const total = TUTORIAL_STEPS.length;
-    const esc = typeof Deck.esc === 'function' ? Deck.esc : (s) => String(s ?? '');
 
     countEl.textContent = `${currentStep + 1} / ${total}`;
-    titleEl.innerHTML = esc(step.title);
-    bodyEl.innerHTML = esc(step.body);
+    titleEl.textContent = String(step.title || '');
+    bodyEl.textContent = String(step.body || '');
 
     backBtn.disabled = currentStep === 0;
     nextBtn.textContent = currentStep === total - 1 ? 'Finish' : 'Next';
@@ -311,9 +318,19 @@
     document.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('resize', onResize);
     if (markSeen) markTutorialSeen();
-    if (previousFocus && document.contains(previousFocus) && typeof previousFocus.focus === 'function') {
+    const canFocusPrev =
+      previousFocus &&
+      document.contains(previousFocus) &&
+      !previousFocus.closest('[hidden]') &&
+      isElementVisible(previousFocus);
+    const focusTarget = canFocusPrev
+      ? previousFocus
+      : [document.getElementById('btn-more'), document.getElementById('btn-tutorial-top')].find((el) =>
+          isElementVisible(el)
+        );
+    if (focusTarget && typeof focusTarget.focus === 'function') {
       try {
-        previousFocus.focus();
+        focusTarget.focus();
       } catch {}
     }
     previousFocus = null;
@@ -327,4 +344,5 @@
   Deck.startTutorial = startTutorial;
   Deck.closeTutorial = closeTutorial;
   Deck.isTutorialOpen = isTutorialOpen;
+  Deck.isTutorialSeen = isTutorialSeen;
 })();
