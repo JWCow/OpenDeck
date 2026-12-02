@@ -4025,14 +4025,14 @@ try {
     assert.equal(step1.role, 'dialog', 'tutorial card has role="dialog"');
     assert.equal(step1.modal, 'true', 'tutorial card has aria-modal="true"');
     assert.ok(step1.bgColor && step1.bgColor !== 'rgba(0, 0, 0, 0)' && step1.bgColor !== 'transparent', `tutorial card must have opaque background, got ${step1.bgColor}`);
-    assert.equal(step1.count, '1 / 5', 'step counter starts at 1 / 5');
+    assert.equal(step1.count, '1 / 7', 'step counter starts at 1 / 7');
     assert.ok(step1.title.length > 0, 'step 1 has title');
     assert.ok(step1.body.length > 0, 'step 1 has body');
     assert.equal(await pageTut.isDisabled('#tutorial-back'), true, 'Back is disabled on step 1');
 
     // Next button -> step 2, spotlight visible
     await pageTut.click('#tutorial-next');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 5', 'Next advances to 2 / 5');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 7', 'Next advances to 2 / 7');
     const spot2 = await pageTut.evaluate(() => {
       const s = document.getElementById('tutorial-spotlight');
       const r = s?.getBoundingClientRect();
@@ -4043,15 +4043,13 @@ try {
 
     // Keyboard ArrowRight / ArrowLeft
     await pageTut.keyboard.press('ArrowRight');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '3 / 5', 'ArrowRight advances to 3 / 5');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '3 / 7', 'ArrowRight advances to 3 / 7');
     await pageTut.keyboard.press('ArrowLeft');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 5', 'ArrowLeft returns to 2 / 5');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '2 / 7', 'ArrowLeft returns to 2 / 7');
 
-    // Advance to step 5 -> Finish button
-    await pageTut.click('#tutorial-next');
-    await pageTut.click('#tutorial-next');
-    await pageTut.click('#tutorial-next');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '5 / 5', 'reaches step 5 / 5');
+    // Advance to step 7 -> Finish button
+    for (let i = 0; i < 5; i++) await pageTut.click('#tutorial-next');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '7 / 7', 'reaches step 7 / 7');
     assert.equal((await pageTut.textContent('#tutorial-next')).trim(), 'Finish', 'final step button says Finish');
 
     // Finish closes tour and persists opendeck_tutorial_seen
@@ -4076,7 +4074,7 @@ try {
     // Replay via compact ? button even after seen, then Escape closes and restores focus
     await pageTut.click('#btn-tutorial-top');
     await pageTut.waitForSelector('#tutorial-overlay:not([hidden])');
-    assert.equal(await pageTut.textContent('#tutorial-step-count'), '1 / 5', '? button replays tour from step 1');
+    assert.equal(await pageTut.textContent('#tutorial-step-count'), '1 / 7', '? button replays tour from step 1');
     await pageTut.keyboard.press('Escape');
     await pageTut.waitForFunction(() => document.getElementById('tutorial-overlay')?.hidden === true);
     assert.equal(

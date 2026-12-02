@@ -42,10 +42,24 @@
     },
     {
       id: 'phone-clean',
+      targetSelector: '#btn-more',
+      fallbackSelector: '#top-bar',
+      title: '5. Display & Toolbar Settings',
+      body: 'Open Settings to adjust Text Size (A-/A+), switch Dark/Light theme, toggle the toolbar PANIC button, enable Keep Screen Awake & Haptic Feedback, or enter Clean View.',
+    },
+    {
+      id: 'safety-layouts',
+      targetSelector: '#btn-panic',
+      fallbackSelector: '#btn-more',
+      title: '6. Safety, Snapshots & Layouts',
+      body: 'In Settings, configure PANIC reset steps, restore automatic Layout Snapshots, manage Pages, or Export / Import Deck & Page JSONs (passwords are never exported).',
+    },
+    {
+      id: 'phone-desktop',
       targetSelector: '#btn-phone-top',
       fallbackSelector: '#btn-clean-top',
-      title: '5. Phone Deck & Clean View',
-      body: 'Use Phone Deck (QR) to control OBS from your phone or tablet over LAN, or toggle Clean View to hide toolbars in your OBS Custom Browser Dock.',
+      title: '7. Phone Deck, Clean View & Desktop',
+      body: 'Launch Phone Deck (QR) to control OBS over Wi-Fi, or toggle Clean View for docks. In the Desktop App, Settings also adds Always on Top, OBS port re-detect, and update checks.',
     },
   ]);
 
