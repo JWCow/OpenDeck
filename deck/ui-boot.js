@@ -496,8 +496,10 @@
 
     const aotBtn = $('btn-desktop-aot');
     const redetectBtn = $('btn-desktop-redetect');
+    const updateBtn = $('btn-desktop-update');
     if (aotBtn) aotBtn.hidden = false;
     if (redetectBtn) redetectBtn.hidden = false;
+    if (updateBtn && typeof api.checkForUpdates === 'function') updateBtn.hidden = false;
 
     const syncAotUi = (enabled) => {
       const on = Boolean(enabled);
@@ -548,6 +550,33 @@
         applyDiscoveredObsPort(info, { force: true });
       } catch (err) {
         Deck.setMsg(`Port detection failed: ${err?.message || 'Error'}`);
+      }
+    });
+
+    let checkingUpdates = false;
+    updateBtn?.addEventListener('click', async () => {
+      if (checkingUpdates || typeof api.checkForUpdates !== 'function') return;
+      checkingUpdates = true;
+      updateBtn.disabled = true;
+      updateBtn.textContent = 'Checking for Updates…';
+      try {
+        const res = await api.checkForUpdates();
+        if (!res || !res.ok) {
+          Deck.setMsg(`Update check failed: ${res?.error || 'Network error'}`);
+        } else if (res.updateAvailable) {
+          Deck.setMsg(`Update available: v${res.latestVersion} (current v${res.currentVersion})`);
+          if (confirm(`OpenDeck v${res.latestVersion} is available (you have v${res.currentVersion}). Open the download page?`)) {
+            await api.openReleaseUrl?.(res.releaseUrl);
+          }
+        } else {
+          Deck.setMsg(`OpenDeck v${res.currentVersion} is up to date`);
+        }
+      } catch (err) {
+        Deck.setMsg(`Update check failed: ${err?.message || 'Error'}`);
+      } finally {
+        checkingUpdates = false;
+        updateBtn.disabled = false;
+        updateBtn.textContent = 'Check for Updates…';
       }
     });
 

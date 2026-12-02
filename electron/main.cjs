@@ -8,6 +8,7 @@ const {
   BrowserWindow,
   Menu,
   Tray,
+  dialog,
   globalShortcut,
   ipcMain,
   nativeImage,
@@ -23,8 +24,8 @@ const { discoverObsPort, isSameObsDiscovery } = require('./obs-discovery.cjs');
 const { MIN_WIDTH, MIN_HEIGHT, loadWindowState, trackWindowState } = require('./window-state.cjs');
 const { createPhoneHost } = require('./phone-host.cjs');
 const { createDeckBridge } = require('./deck-bridge.cjs');
+const { RELEASES_URL, isSafeReleaseUrl, checkForUpdates } = require('./update-check.cjs');
 
-const RELEASES_URL = 'https://github.com/JWCow/OpenDeck/releases';
 const APP_ORIGIN = 'app://opendeck';
 const APP_ROOT = app.isPackaged ? path.join(__dirname, 'app') : path.resolve(__dirname, '..');
 const OBS_POLL_INTERVAL_MS = 5000;
@@ -60,6 +61,7 @@ const phoneHost = createPhoneHost({ rootDir: APP_ROOT, preferredPort: 8765 });
 let deckBridge = null;
 let bridgeReqSeq = 0;
 const pendingBridgeMerges = new Map();
+let updateCheckPromise = null;
 
 // Windows Chromium GPU processes can crash (0xC0000005) in Skia Graphite before
 // falling back; disabling SkiaGraphite keeps hardware gpu_compositing enabled.
@@ -385,10 +387,69 @@ function buildToggleActions() {
         mainWindow.setFullScreen(!mainWindow.isFullScreen());
       }
     },
-    openReleases: () => {
-      shell.openExternal(RELEASES_URL).catch(() => {});
+    openReleases: (url) => {
+      const targetUrl = isSafeReleaseUrl(url) ? url.trim() : RELEASES_URL;
+      shell.openExternal(targetUrl).catch(() => {});
+    },
+    checkForUpdates: () => {
+      runMenuUpdateCheck().catch(() => {});
     },
   };
+}
+
+function performUpdateCheck() {
+  if (updateCheckPromise) return updateCheckPromise;
+  updateCheckPromise = checkForUpdates({
+    currentVersion: pkg.version,
+    fetchImpl: net.fetch.bind(net),
+  }).finally(() => {
+    updateCheckPromise = null;
+  });
+  return updateCheckPromise;
+}
+
+async function runMenuUpdateCheck() {
+  const res = await performUpdateCheck();
+  const parentWin = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const showBox = (opts) => (parentWin ? dialog.showMessageBox(parentWin, opts) : dialog.showMessageBox(opts));
+
+  if (!res.ok) {
+    const { response } = await showBox({
+      type: 'warning',
+      title: 'Update Check Failed',
+      message: 'Could not check for OpenDeck updates.',
+      detail: res.error || 'Network error',
+      buttons: ['Open GitHub Releases', 'Close'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (response === 0) shell.openExternal(RELEASES_URL).catch(() => {});
+    return;
+  }
+
+  if (res.updateAvailable) {
+    const { response } = await showBox({
+      type: 'info',
+      title: 'Update Available',
+      message: `OpenDeck v${res.latestVersion} is available.`,
+      detail: `You are currently running v${res.currentVersion}.`,
+      buttons: ['Open Download Page', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) {
+      const targetUrl = isSafeReleaseUrl(res.releaseUrl) ? res.releaseUrl : RELEASES_URL;
+      shell.openExternal(targetUrl).catch(() => {});
+    }
+    return;
+  }
+
+  await showBox({
+    type: 'info',
+    title: 'No Updates Available',
+    message: `OpenDeck v${res.currentVersion} is up to date.`,
+    buttons: ['OK'],
+  });
 }
 
 function refreshMenus() {
@@ -436,8 +497,12 @@ function refreshMenus() {
     },
     { type: 'separator' },
     {
+      label: 'Check for Updates…',
+      click: actions.checkForUpdates,
+    },
+    {
       label: 'Open GitHub Releases',
-      click: actions.openReleases,
+      click: () => actions.openReleases(),
     },
   ];
 
@@ -452,6 +517,10 @@ function refreshMenus() {
             label: pkg.productName || 'OpenDeck',
             submenu: [
               { role: 'about' },
+              {
+                label: 'Check for Updates…',
+                click: actions.checkForUpdates,
+              },
               { type: 'separator' },
               { role: 'hide' },
               { role: 'hideOthers' },
@@ -489,8 +558,12 @@ function refreshMenus() {
       label: 'Help',
       submenu: [
         {
+          label: 'Check for Updates…',
+          click: actions.checkForUpdates,
+        },
+        {
           label: 'Open GitHub Releases',
-          click: actions.openReleases,
+          click: () => actions.openReleases(),
         },
       ],
     },
@@ -569,7 +642,8 @@ function refreshMenus() {
       { label: 'Toggle DevTools', click: actions.toggleDevTools },
       { label: 'Fullscreen', click: actions.toggleFullscreen },
       { type: 'separator' },
-      { label: 'Open GitHub Releases', click: actions.openReleases },
+      { label: 'Check for Updates…', click: actions.checkForUpdates },
+      { label: 'Open GitHub Releases', click: () => actions.openReleases() },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ]);
@@ -729,6 +803,15 @@ function registerIpcHandlers() {
 
   ipcMain.handle('opendeck:consume-pending-imports', () => {
     return deckBridge ? deckBridge.consumePendingImports() : [];
+  });
+
+  ipcMain.handle('opendeck:check-for-updates', () => {
+    return performUpdateCheck();
+  });
+
+  ipcMain.handle('opendeck:open-release-url', (_event, rawUrl) => {
+    const targetUrl = isSafeReleaseUrl(rawUrl) ? rawUrl.trim() : RELEASES_URL;
+    return shell.openExternal(targetUrl).then(() => true).catch(() => false);
   });
 
   ipcMain.on('opendeck:merge-pages-result', (_event, result) => {
